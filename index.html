@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>InfoAgent — AI Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-main:    #f8f9fa;
+    --bg-chat:    #ffffff;
+    --bg-input:   #f1f3f5;
+    --border:     #e1e4e8;
+    --text-dark:  #1a1a1a;
+    --text-gray:  #6b7280;
+    --text-light: #9ca3af;
+    --accent:     #3b82f6;
+    --accent-hover:#2563eb;
+    --accent-light:#dbeafe;
+    --ai-bubble:  #f3f4f6;
+    --user-bubble:#3b82f6;
+    --radius:     16px;
+    --radius-sm:  12px;
+    --transition:  0.2s ease;
+    --header-h:   70px;
+    --shadow-sm:  0 1px 3px rgba(0,0,0,0.05);
+    --shadow-md:  0 4px 12px rgba(0,0,0,0.08);
+  }
+
+  html, body { 
+    height: 100%; 
+    margin: 0; 
+    background: var(--bg-main); 
+    color: var(--text-dark); 
+    font-family: 'Inter', -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app { 
+    display: flex; 
+    flex-direction: column; 
+    height: 100vh; 
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+   /* HEADER */
+  #header {
+    height: var(--header-h);
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between;
+    padding: 0 32px;
+    background: var(--bg-chat);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .header-brand { 
+    display: flex; 
+    align-items: center; 
+    gap: 14px; 
+  }
+
+  .brand-logo {
+    width: 44px; 
+    height: 44px;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .brand-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .brand-name { 
+    font-weight: 600; 
+    font-size: 22px; 
+    color: var(--text-dark); 
+    letter-spacing: -0.02em;
+  }
+  
+  .brand-tagline { 
+    font-size: 13px; 
+    color: var(--text-gray);
+    font-weight: 400;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .clear-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-chat);
+    color: var(--text-gray);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    display: none;
+  }
+
+  .clear-btn:hover {
+    background: var(--bg-main);
+    color: var(--text-dark);
+    border-color: var(--text-light);
+  }
+
+  .clear-btn.show {
+    display: block;
+  }
+
+  /* MAIN CHAT */
+  #main {
+    flex: 1;
+    display: flex; 
+    flex-direction: column;
+    background: var(--bg-main);
+    overflow: hidden;
+    position: relative;
+  }
+
+  #chat-scroll {
+    flex: 1; 
+    overflow-y: auto; 
+    padding: 24px 32px;
+    display: flex; 
+    flex-direction: column; 
+    gap: 20px;
+    scroll-behavior: smooth;
+  }
+
+  #chat-scroll::-webkit-scrollbar { width: 6px; }
+  #chat-scroll::-webkit-scrollbar-track { background: transparent; }
+  #chat-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  #chat-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-light); }
+
+  /* EMPTY STATE */
+  #empty-state {
+    flex: 1; 
+    display: flex; 
+    flex-direction: column;
+    align-items: center; 
+    justify-content: center;
+    gap: 24px; 
+    padding: 40px 32px;
+    text-align: center;
+  }
+
+  .empty-robot {
+    width: 100px;
+    height: 100px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.05); }
+  }
+
+  .empty-title { 
+    font-size: 26px; 
+    font-weight: 600; 
+    color: var(--text-dark);
+    margin-bottom: 8px;
+  }
+  
+  .empty-sub { 
+    font-size: 15px; 
+    color: var(--text-gray); 
+    max-width: 480px; 
+    line-height: 1.6; 
+  }
+
+  .suggestions { 
+    display: grid; 
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); 
+    gap: 12px; 
+    width: 100%; 
+    max-width: 600px; 
+    margin-top: 16px;
+  }
+
+  .suggestion {
+    padding: 14px 18px; 
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border); 
+    background: var(--bg-chat); 
+    color: var(--text-dark); 
+    font-size: 14px; 
+    font-weight: 500;
+    cursor: pointer; 
+    transition: all var(--transition);
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .suggestion::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.1), transparent);
+    transition: left 0.5s;
+  }
+
+  .suggestion:hover::before {
+    left: 100%;
+  }
+
+  .suggestion:hover { 
+    border-color: var(--accent); 
+    box-shadow: var(--shadow-sm); 
+    transform: translateY(-2px);
+  }
+
+  /* MESSAGES */
+  .msg { 
+    display: flex; 
+    flex-direction: column; 
+    max-width: 70%; 
+    animation: msg-in 0.4s cubic-bezier(0.16, 1, 0.3, 1); 
+    position: relative;
+  }
+  
+  @keyframes msg-in { 
+    from { opacity: 0; transform: translateY(20px) scale(0.95); } 
+    to { opacity: 1; transform: translateY(0) scale(1); } 
+  }
+
+  .msg.user   { align-self: flex-end; align-items: flex-end; }
+  .msg.ai     { align-self: flex-start; align-items: flex-start; }
+
+  .msg-meta { 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+    margin-bottom: 8px; 
+  }
+  
+  .msg-avatar {
+    width: 32px; 
+    height: 32px; 
+    border-radius: 50%;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  
+  .msg.ai .msg-avatar { 
+    background: var(--accent-light);
+    animation: rotate 20s linear infinite;
+  }
+
+  @keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  
+  .msg.user .msg-avatar { 
+    background: var(--user-bubble); 
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .msg-sender { 
+    font-size: 13px; 
+    font-weight: 500; 
+    color: var(--text-gray); 
+    flex: 1;
+  }
+
+  .msg-time {
+    font-size: 12px;
+    color: var(--text-light);
+    font-weight: 400;
+  }
+
+  .msg-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .msg-bubble {
+    padding: 14px 18px; 
+    border-radius: var(--radius);
+    font-size: 15px; 
+    line-height: 1.6;
+    transition: all var(--transition);
+  }
+
+  .msg.ai .msg-bubble:hover {
+    box-shadow: var(--shadow-sm);
+  }
+  
+  .msg.user .msg-bubble {
+    background: var(--user-bubble);
+    color: white;
+    border-radius: var(--radius) var(--radius) 4px var(--radius);
+  }
+  
+  .msg.ai .msg-bubble {
+    background: var(--ai-bubble);
+    color: var(--text-dark);
+    border-radius: var(--radius) var(--radius) var(--radius) 4px;
+  }
+
+  .msg-bubble strong { 
+    color: var(--accent); 
+    font-weight: 600; 
+  }
+  
+  .msg.user .msg-bubble strong { 
+    color: white; 
+    font-weight: 700; 
+  }
+
+  /* COPY BUTTON */
+  .copy-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-chat);
+    color: var(--text-gray);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all var(--transition);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .msg.ai:hover .copy-btn {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .copy-btn:hover {
+    background: var(--accent-light);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .copy-btn.copied {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .copy-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+
+  /* SOURCE CHIPS */
+  .msg-footer { margin-top: 8px; }
+  .source-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .source-chip {
+    display: inline-flex;
+    padding: 4px 10px; 
+    border-radius: 6px;
+    font-size: 12px; 
+    font-weight: 500;
+    background: var(--accent-light);
+    color: var(--accent);
+  }
+
+  /* TYPING INDICATOR */
+  .typing-indicator { 
+    display: none; 
+    align-self: flex-start; 
+  }
+  .typing-indicator.show { display: flex; }
+
+  .typing-bubble {
+    display: flex; 
+    align-items: center; 
+    gap: 8px;
+    padding: 14px 20px; 
+    border-radius: var(--radius);
+    background: var(--ai-bubble);
+  }
+  
+  .typing-dot {
+    width: 8px; 
+    height: 8px; 
+    border-radius: 50%; 
+    background: var(--accent);
+    animation: typing 1.2s ease infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes typing {
+    0%, 60%, 100% { transform: scale(0.8); opacity: 0.4; }
+    30% { transform: scale(1.1); opacity: 1; }
+  }
+
+  .thinking-status { 
+    font-size: 13px; 
+    color: var(--text-gray); 
+    margin-left: 8px; 
+  }
+
+  /* TOAST NOTIFICATION */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--text-dark);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* SCROLL TO BOTTOM BUTTON */
+  .scroll-bottom-btn {
+    position: absolute;
+    bottom: 90px;
+    right: 32px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-md);
+    transition: all var(--transition);
+    z-index: 10;
+  }
+
+  .scroll-bottom-btn.show {
+    display: flex;
+  }
+
+  .scroll-bottom-btn:hover {
+    background: var(--accent-hover);
+    transform: scale(1.1);
+  }
+
+  .scroll-bottom-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: white;
+  }
+
+  /* INPUT BAR */
+  #inputbar {
+    padding: 16px 32px 24px;
+    background: var(--bg-chat);
+    border-top: 1px solid var(--border);
+  }
+
+  .input-wrap {
+    display: flex; 
+    align-items: flex-end;
+    gap: 12px; 
+    padding: 14px 18px; 
+    border-radius: var(--radius);
+    background: var(--bg-input); 
+    border: 2px solid transparent;
+    transition: all var(--transition);
+  }
+  
+  .input-wrap:focus-within { 
+    border-color: var(--accent); 
+    background: white;
+  }
+
+  #query-input {
+    flex: 1; 
+    background: none; 
+    border: none; 
+    outline: none;
+    color: var(--text-dark); 
+    font-family: inherit; 
+    font-size: 15px;
+    resize: none; 
+    line-height: 1.5; 
+    max-height: 120px; 
+    min-height: 24px;
+  }
+  
+  #query-input::placeholder { color: var(--text-light); }
+
+  #send-btn {
+    width: 40px; 
+    height: 40px; 
+    border-radius: 10px; 
+    background: var(--accent); 
+    color: white; 
+    border: none; 
+    cursor: pointer; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    transition: all var(--transition);
+    flex-shrink: 0;
+  }
+  
+  #send-btn:hover:not(:disabled) { 
+    background: var(--accent-hover); 
+    transform: scale(1.05); 
+  }
+  
+  #send-btn:disabled { 
+    opacity: 0.5; 
+    cursor: not-allowed; 
+  }
+
+  #send-btn svg { 
+    width: 20px; 
+    height: 20px; 
+    fill: white; 
+  }
+
+  .input-hint { 
+    font-size: 12px; 
+    color: var(--text-light); 
+    text-align: center; 
+    margin-top: 10px; 
+  }
+</style>
+</head>
+
+<body>
+<div id="app">
+  <!-- HEADER -->
+  <header id="header">
+    <div class="header-brand">
+      <div class="brand-logo">🤖</div>
+      <div class="brand-info">
+        <div class="brand-name">InfoAgent</div>
+        <div class="brand-tagline">Your AI Business Intelligence Assistant</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="clear-btn" id="clear-btn" onclick="clearConversation()" title="Clear conversation (Ctrl+K)">
+        🗑️ Clear Chat
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main id="main">
+    <!-- Empty State -->
+    <div id="empty-state">
+      <div class="empty-robot">🤖</div>
+      <div class="empty-title">Hi! I'm InfoAgent</div>
+      <div class="empty-sub">
+        I can help you find insights from your emails, team chat, documents, and financial data. 
+        Ask me anything!
+      </div>
+      <div class="suggestions">
+        <button class="suggestion" onclick="sendSuggestion(this)">What's our current MRR?</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">Tell me about the Series A status</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">How many months of runway do we have?</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">Show me recent team updates</button>
+      </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div id="chat-scroll" style="display:none;">
+      <div class="typing-indicator" id="typing-indicator">
+        <div class="typing-bubble">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <span class="thinking-status" id="thinking-status">Thinking...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scroll to Bottom Button -->
+    <button class="scroll-bottom-btn" id="scroll-bottom-btn" onclick="scrollToBottom()" title="Scroll to bottom">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M7 10l5 5 5-5z"/>
+      </svg>
+    </button>
+
+    <!-- INPUT BAR -->
+    <div id="inputbar">
+      <div class="input-wrap">
+        <textarea
+          id="query-input"
+          placeholder="Ask me anything..."
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button id="send-btn" onclick="sendQuery()" title="Send (Enter)">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">Powered by Claude AI • Press Ctrl+K to clear chat</div>
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let busy = false;
+let messageCount = 0;
+
+function qs(sel) { return document.querySelector(sel); }
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { 
+    e.preventDefault(); 
+    sendQuery(); 
+  }
+  if (e.ctrlKey && e.key === 'k') {
+    e.preventDefault();
+    clearConversation();
+  }
+  if (e.key === 'Escape') {
+    qs('#query-input').blur();
+  }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'k') {
+    e.preventDefault();
+    clearConversation();
+  }
+});
+
+function sendSuggestion(btn) {
+  const text = btn.textContent.trim();
+  qs('#query-input').value = text;
+  sendQuery();
+}
+
+function showChat() {
+  qs('#empty-state').style.display = 'none';
+  qs('#chat-scroll').style.display = 'flex';
+  qs('#clear-btn').classList.add('show');
+}
+
+function hideChat() {
+  qs('#empty-state').style.display = 'flex';
+  qs('#chat-scroll').style.display = 'none';
+  qs('#clear-btn').classList.remove('show');
+}
+
+function formatText(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>')
+    .trim();
+}
+
+function getTimestamp() {
+  const now = new Date();
+  return now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function copyToClipboard(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('copied');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+    showToast('Copied to clipboard!');
+    
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';
+    }, 2000);
+  });
+}
+
+function showToast(message) {
+  const toast = qs('#toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2000);
+}
+
+function clearConversation() {
+  if (messageCount === 0) return;
+  
+  if (confirm('Clear all messages?')) {
+    const scroll = qs('#chat-scroll');
+    const typing = qs('#typing-indicator');
+    
+    // Remove all messages except typing indicator
+    Array.from(scroll.children).forEach(child => {
+      if (child !== typing) {
+        child.remove();
+      }
+    });
+    
+    messageCount = 0;
+    hideChat();
+    showToast('Conversation cleared');
+  }
+}
+
+function scrollToBottom() {
+  const scroll = qs('#chat-scroll');
+  scroll.scrollTo({
+    top: scroll.scrollHeight,
+    behavior: 'smooth'
+  });
+}
+
+// Show/hide scroll to bottom button
+function checkScroll() {
+  const scroll = qs('#chat-scroll');
+  const btn = qs('#scroll-bottom-btn');
+  
+  if (scroll.style.display === 'none') {
+    btn.classList.remove('show');
+    return;
+  }
+  
+  const isNearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
+  
+  if (isNearBottom) {
+    btn.classList.remove('show');
+  } else {
+    btn.classList.add('show');
+  }
+}
+
+function appendMessage(role, text, sourcesArr) {
+  const scroll = qs('#chat-scroll');
+  const typing = qs('#typing-indicator');
+
+  const msg = document.createElement('div');
+  msg.className = `msg ${role}`;
+
+  const isUser = role === 'user';
+  const avatar = isUser ? 'You' : '🤖';
+  const sender = isUser ? 'You' : 'InfoAgent';
+  const time = getTimestamp();
+
+  let sourcesHTML = '';
+  if (!isUser && sourcesArr && sourcesArr.length > 0) {
+    const chips = sourcesArr.map(s => `<span class="source-chip">${s}</span>`).join('');
+    sourcesHTML = `<div class="msg-footer"><div class="source-chips">${chips}</div></div>`;
+  }
+
+  const copyBtnHTML = !isUser ? `
+    <button class="copy-btn" onclick="copyToClipboard(\`${text.replace(/`/g, '\\`')}\`, this)" title="Copy message">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+      </svg>
+    </button>
+  ` : '';
+
+  msg.innerHTML = `
+    <div class="msg-meta">
+      <div class="msg-avatar">${avatar}</div>
+      <span class="msg-sender">${sender}</span>
+      <span class="msg-time">${time}</span>
+    </div>
+    <div class="msg-content">
+      <div class="msg-bubble">${formatText(text)}</div>
+      ${copyBtnHTML}
+    </div>
+    ${sourcesHTML}
+  `;
+
+  scroll.insertBefore(msg, typing);
+  messageCount++;
+  
+  setTimeout(() => {
+    scrollToBottom();
+  }, 100);
+}
+
+async function sendQuery() {
+  if (busy) return;
+  const input = qs('#query-input');
+  const query = input.value.trim();
+  if (!query) return;
+
+  showChat();
+  busy = true;
+  qs('#send-btn').disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  appendMessage('user', query);
+
+  const typing = qs('#typing-indicator');
+  qs('#thinking-status').textContent = 'Thinking...';
+  typing.classList.add('show');
+  scrollToBottom();
+
+  try {
+    const res = await fetch(`${API}/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+
+    const data = await res.json();
+
+    typing.classList.remove('show');
+
+    if (data.error) {
+      appendMessage('ai', `⚠️ Error: ${data.error}`, null);
+    } else {
+      appendMessage('ai', data.answer, data.sources || []);
+    }
+  } catch (err) {
+    typing.classList.remove('show');
+    appendMessage('ai', `⚠️ Cannot reach backend at ${API}. Make sure app.py is running on port 5000.`, null);
+  } finally {
+    busy = false;
+    qs('#send-btn').disabled = false;
+    scrollToBottom();
+  }
+}
+
+// Scroll event listener
+const chatScroll = qs('#chat-scroll');
+chatScroll.addEventListener('scroll', checkScroll);
+
+// Auto-focus input on load
+window.addEventListener('load', () => {
+  qs('#query-input').focus();
+});
+</script>
+</body>
+</html>
